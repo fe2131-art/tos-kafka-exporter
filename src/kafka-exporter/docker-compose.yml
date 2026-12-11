@@ -1,0 +1,294 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Upstream author's Kafka
+    # Exporter image
+    # (danielqsj/kafka-exporter
+    # on Docker Hub, the
+    # project author's own
+    # image), version-pinned
+    # to the v1.12.0 tag for
+    # amd64 and arm64
+    # (verified from the
+    # Docker Hub API), not
+    # latest. The image is
+    # bundled unmodified.
+    # Kafka Exporter is
+    # Apache-2.0 licensed,
+    # bundled dependencies
+    # under their own
+    # licences, and the
+    # Apache Kafka, Prometheus
+    # and Kafka Exporter names
+    # are trademarks of their
+    # owners (see the .lang,
+    # disclosed in all 26
+    # languages). It is a
+    # client-type exporter: it
+    # connects to Apache Kafka
+    # brokers YOU specify and
+    # publishes broker, topic
+    # and consumer-group
+    # metrics in Prometheus
+    # format at /metrics, in
+    # one container on this
+    # one port. It contains no
+    # Kafka broker of its own
+    # and is useless until you
+    # point it at a real Kafka
+    # cluster (see below); the
+    # only state is
+    # kafka-servers.txt and
+    # extra-flags.txt in the
+    # TOS data folder.
+    image: danielqsj/kafka-exporter:v1.12.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The TOS data folder is
+    # mounted at /data. On
+    # first start the wrapper
+    # seeds two files into it,
+    # both mode 600, and never
+    # overwrites them
+    # afterwards (verified
+    # live): kafka-servers.txt
+    # with a PLACEHOLDER broker
+    # address (127.0.0.1:9092,
+    # one host:port per line;
+    # replace it with your own
+    # Kafka broker addresses)
+    # and extra-flags.txt with
+    # commented SASL/TLS flag
+    # examples (one flag per
+    # line). Edit the files in
+    # the app data folder with
+    # the NAS file manager,
+    # then restart the app.
+    # Privacy: anyone who can
+    # read the app data folder
+    # can read these files,
+    # including any SASL
+    # password you put in
+    # extra-flags.txt; keep
+    # the folder private and
+    # back it up. Deleting the
+    # app data folder deletes
+    # the configuration
+    # (disclosed in all 26
+    # languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # HTTP port only (9308
+    # inside the container,
+    # the exporter's own port)
+    # at <NAS>:18536: landing
+    # page at / and Kafka
+    # metrics at /metrics.
+    # There is NO
+    # authentication and the
+    # exporter offers no
+    # basic-auth option (see
+    # below), and the HTTP is
+    # unencrypted: anyone who
+    # can reach this port can
+    # read your Kafka broker,
+    # topic and consumer-group
+    # metrics. Trusted LAN
+    # only, never expose it to
+    # the internet (see the
+    # .lang, disclosed in all
+    # 26 languages). This is
+    # the only published port.
+    ports:
+      - "18536:9308"
+    # Only the timezone and a
+    # loopback proxy bypass
+    # are set. No credential
+    # is packaged; broker
+    # addresses and any SASL
+    # credentials come from
+    # the files in the data
+    # folder.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "0:0" is
+    # DELIBERATE for the start
+    # wrapper only, same shape
+    # as PostgreSQL Exporter:
+    # the wrapper must seed
+    # the two config files
+    # into the TOS data folder
+    # (which a root-owned
+    # folder would make
+    # unwritable for the
+    # image's nobody user) and
+    # chown that folder to uid
+    # 65534, then it drops
+    # privileges with setpriv
+    # and the exporter itself
+    # runs as the
+    # unprivileged nobody user
+    # uid/gid 65534 (the
+    # official image's own
+    # user). No privileged
+    # mode, host networking or
+    # device access is needed
+    # (9308 is above the
+    # privileged port range).
+    # This root-start reason
+    # is disclosed in the
+    # .lang in all 26
+    # languages and in the
+    # submission Remarks.
+    user: "0:0"
+    # No fixed default
+    # credential protects this
+    # app, and none can be
+    # added: the exporter has
+    # no basic-auth or
+    # web-config option at all
+    # (verified in --help at
+    # v1.12.0; only optional
+    # server TLS / mutual TLS
+    # via extra-flags.txt
+    # flags and certificates
+    # you supply), so it runs
+    # WITHOUT authentication,
+    # disclosed strongly in
+    # all 26 languages:
+    # trusted LAN only, never
+    # expose it to the
+    # internet. The seeded
+    # kafka-servers.txt
+    # placeholder 127.0.0.1:9092
+    # is not a credential and
+    # connects nowhere useful;
+    # replace it. Note that
+    # flags from
+    # extra-flags.txt are
+    # passed on the exporter
+    # command line, so a SASL
+    # password there is
+    # visible in the
+    # container process list
+    # to anyone with shell or
+    # Docker access on the NAS.
+    # Third-party API
+    # disclosure: the exporter
+    # connects only to the
+    # Kafka brokers in
+    # kafka-servers.txt (and to
+    # an OAuth token URL or
+    # ZooKeeper server only if
+    # you configure those
+    # flags in
+    # extra-flags.txt), sending
+    # Kafka metadata/metric
+    # requests, any SASL
+    # credentials you
+    # configure and the NAS
+    # source IP. It makes no
+    # other third-party API
+    # calls and sends no
+    # analytics or telemetry.
+    # This is disclosed in the
+    # .lang in all 26
+    # languages. Measured at
+    # v1.12.0: the exporter
+    # exits fatally at startup
+    # if no configured broker
+    # is reachable, before
+    # opening its web port.
+    # The wrapper therefore
+    # retries every 15 seconds,
+    # re-reading both files
+    # each time, so the
+    # container stays up with
+    # the placeholder, editing
+    # kafka-servers.txt takes
+    # effect without a restart,
+    # and the web port opens
+    # only once a configured
+    # broker is reachable
+    # (disclosed in all 26
+    # languages). The
+    # healthcheck stays
+    # truthful: it fails until
+    # the port serves.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        mkdir -p /data
+        if [ ! -f /data/kafka-servers.txt ]; then
+          cat > /data/kafka-servers.txt <<'EOF'
+        # Kafka broker addresses, one host:port per line.
+        # Replace the placeholder below with your own Kafka
+        # cluster brokers, then restart the app.
+        # Docs: https://github.com/danielqsj/kafka_exporter
+        127.0.0.1:9092
+        EOF
+          chmod 600 /data/kafka-servers.txt
+        fi
+        if [ ! -f /data/extra-flags.txt ]; then
+          cat > /data/extra-flags.txt <<'EOF'
+        # Optional extra exporter flags, one flag per line,
+        # no spaces inside a flag. Examples (uncomment and
+        # edit only if your cluster needs them):
+        # --kafka.version=2.0.0
+        # --sasl.enabled
+        # --sasl.username=CHANGE_ME
+        # --sasl.password=CHANGE_ME
+        # --tls.enabled
+        # Docs: https://github.com/danielqsj/kafka_exporter
+        EOF
+          chmod 600 /data/extra-flags.txt
+        fi
+        chown -R 65534:65534 /data
+        child=""
+        trap 'kill $child 2>/dev/null; exit 0' TERM INT
+        while true; do
+          set --
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in ''|'#'*) continue ;; esac
+            set -- "$@" "--kafka.server=$line"
+          done < /data/kafka-servers.txt
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in ''|'#'*) continue ;; esac
+            set -- "$@" "$line"
+          done < /data/extra-flags.txt
+          setpriv --reuid=65534 --regid=65534 --clear-groups /bin/kafka_exporter "$@" --web.listen-address=:9308 --web.telemetry-path=/metrics &
+          child=$!
+          wait $child || true
+          echo "kafka_exporter exited (broker unreachable or bad flags?); retrying in 15s, re-reading kafka-servers.txt and extra-flags.txt" >&2
+          sleep 15 &
+          child=$!
+          wait $child || true
+        done
+    # Healthcheck sends a
+    # plain HTTP request to
+    # the landing page with
+    # BusyBox nc and requires
+    # an HTTP response line, so
+    # it passes while the
+    # exporter serves (200) and
+    # fails when nothing
+    # listens. It does not
+    # require the Kafka brokers
+    # to be reachable. Proxy
+    # variables play no part
+    # in nc.
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc -w 5 127.0.0.1 9308 | head -n 1 | grep -q '^HTTP/'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+x-app-meta:
+  web:
+    port: 18536
+    protocol: http
