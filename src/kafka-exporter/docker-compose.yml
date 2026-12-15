@@ -113,36 +113,18 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - no_proxy=127.0.0.1,localhost
-    # user: "0:0" is
-    # DELIBERATE for the start
-    # wrapper only, same shape
-    # as PostgreSQL Exporter:
-    # the wrapper must seed
-    # the two config files
-    # into the TOS data folder
-    # (which a root-owned
-    # folder would make
-    # unwritable for the
-    # image's nobody user) and
-    # chown that folder to uid
-    # 65534, then it drops
-    # privileges with setpriv
-    # and the exporter itself
-    # runs as the
-    # unprivileged nobody user
-    # uid/gid 65534 (the
-    # official image's own
-    # user). No privileged
-    # mode, host networking or
-    # device access is needed
-    # (9308 is above the
-    # privileged port range).
-    # This root-start reason
-    # is disclosed in the
-    # .lang in all 26
-    # languages and in the
-    # submission Remarks.
-    user: "0:0"
+    # user: "65534:65534" (nobody, the
+    # official image's own user): the
+    # wrapper now runs as nobody
+    # directly, seeds the two config
+    # files into the TOS data folder
+    # as nobody, and the exporter
+    # itself runs as nobody. No
+    # privileged mode, host networking
+    # or device access is needed (9308
+    # is above the privileged port
+    # range).
+    user: "65534:65534"
     # No fixed default
     # credential protects this
     # app, and none can be
@@ -247,26 +229,25 @@ services:
         EOF
           chmod 600 /data/extra-flags.txt
         fi
-        chown -R 65534:65534 /data
         child=""
-        trap 'kill $child 2>/dev/null; exit 0' TERM INT
+        trap 'kill $$child 2>/dev/null; exit 0' TERM INT
         while true; do
           set --
-          while IFS= read -r line || [ -n "$line" ]; do
-            case "$line" in ''|'#'*) continue ;; esac
-            set -- "$@" "--kafka.server=$line"
+          while IFS= read -r line || [ -n "$$line" ]; do
+            case "$$line" in ''|'#'*) continue ;; esac
+            set -- "$$@" "--kafka.server=$$line"
           done < /data/kafka-servers.txt
-          while IFS= read -r line || [ -n "$line" ]; do
-            case "$line" in ''|'#'*) continue ;; esac
-            set -- "$@" "$line"
+          while IFS= read -r line || [ -n "$$line" ]; do
+            case "$$line" in ''|'#'*) continue ;; esac
+            set -- "$$@" "$$line"
           done < /data/extra-flags.txt
-          setpriv --reuid=65534 --regid=65534 --clear-groups /bin/kafka_exporter "$@" --web.listen-address=:9308 --web.telemetry-path=/metrics &
-          child=$!
-          wait $child || true
+          /bin/kafka_exporter "$$@" --web.listen-address=:9308 --web.telemetry-path=/metrics &
+          child=$$!
+          wait $$child || true
           echo "kafka_exporter exited (broker unreachable or bad flags?); retrying in 15s, re-reading kafka-servers.txt and extra-flags.txt" >&2
           sleep 15 &
-          child=$!
-          wait $child || true
+          child=$$!
+          wait $$child || true
         done
     # Healthcheck sends a
     # plain HTTP request to
